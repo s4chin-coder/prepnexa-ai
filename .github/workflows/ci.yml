@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: server/package-lock.json
       - run: npm ci
@@ -29,11 +29,15 @@ jobs:
     defaults:
       run:
         working-directory: client
+    env:
+      VITE_SERVER_URL: http://localhost:5000
+      VITE_FIREBASE_API_KEY: test-firebase-api-key
+      VITE_RAZORPAY_KEY_ID: rzp_test_placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: client/package-lock.json
       - run: npm ci
