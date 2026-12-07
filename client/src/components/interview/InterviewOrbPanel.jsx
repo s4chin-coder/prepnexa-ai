@@ -235,7 +235,10 @@ function InterviewOrbPanel({
         </div>
 
         {micError && (
-          <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-[11px] leading-4 text-amber-800 dark:text-amber-200">
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-[11px] font-medium leading-4 text-rose-800 dark:text-rose-200"
+          >
             {micError}
           </div>
         )}

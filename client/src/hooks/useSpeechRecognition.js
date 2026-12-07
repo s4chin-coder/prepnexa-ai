@@ -103,6 +103,7 @@ export function useSpeechRecognition({
   }, []);
 
   const stop = useCallback(() => {
+    shouldListenRef.current = false;
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -116,6 +117,7 @@ export function useSpeechRecognition({
   }, [stopAudioMeter]);
 
   const abort = useCallback(() => {
+    shouldListenRef.current = false;
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
@@ -133,13 +135,23 @@ export function useSpeechRecognition({
       return;
     }
 
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore TTS cancel errors
+      }
+    }
+
     try {
       recognitionRef.current.start();
       setIsListening(true);
       setMicError("");
       startAudioMeter();
-    } catch {
-      // Ignore start errors if already active
+    } catch (err) {
+      if (err?.name !== "InvalidStateError") {
+        setIsListening(false);
+      }
     }
   }, [isSupported, startAudioMeter]);
 
@@ -151,7 +163,7 @@ export function useSpeechRecognition({
     if (!SpeechRecognition) return;
 
     const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
+    recognition.lang = "en-IN";
     recognition.continuous = true;
     recognition.interimResults = true;
 
@@ -179,10 +191,21 @@ export function useSpeechRecognition({
 
     recognition.onerror = (event) => {
       if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
-        setMicError("Microphone access blocked. You can type your response instead.");
+        shouldListenRef.current = false;
+        setMicError(
+          "Microphone access blocked. Allow Microphone in your browser address bar, or type your answer below."
+        );
         setIsListening(false);
       } else if (event?.error === "audio-capture") {
-        setMicError("No microphone detected. Please check your audio input.");
+        shouldListenRef.current = false;
+        setMicError(
+          "No working microphone detected. Check your audio input device or type your answer below."
+        );
+        setIsListening(false);
+      } else if (event?.error === "network") {
+        setMicError(
+          "Speech service unreachable (network error). You can continue typing your answer below."
+        );
         setIsListening(false);
       }
     };
@@ -193,8 +216,10 @@ export function useSpeechRecognition({
         try {
           recognition.start();
           setIsListening(true);
-        } catch {
-          setIsListening(false);
+        } catch (err) {
+          if (err?.name !== "InvalidStateError") {
+            setIsListening(false);
+          }
         }
       } else {
         setIsListening(false);
