@@ -2,6 +2,11 @@
 
 > Conversational AI placement-interview studio for practicing Technical, HR, and Mixed rounds with resume-grounded questions, adaptive follow-ups, rubric-calibrated scoring, 7-day preparation plans, and progress heatmaps.
 
+## Live Demo
+
+- **Frontend (Vercel):** https://prepnexa-ai.vercel.app
+- **Backend Health Check (Render):** https://prepnexa-ai-p8tx.onrender.com/health
+
 ---
 
 ## Overview
@@ -9,16 +14,6 @@
 **PrepNexa AI** is a full-stack placement preparation platform built to simulate realistic campus-placement and early-career software interviews.
 
 Candidates can upload a text-based PDF resume (or enter setup manually), choose **Practice Mode** (hints allowed) or **Real Mode**, select company style presets (**General**, **Product**, **Service**, **Startup**, **FinTech**), answer via **Web Speech voice** or **keyboard**, and review post-session coaching reports with spoken rewrites, **Retry 3 Weakest** drills, **Share-Safe** PDF exports, and cross-session **Topic Heatmaps**.
-
----
-
-## Demo & Screenshots
-
-> Add links or screenshots before final submission:
-> - **Setup & Resume Analyzer:** `docs/screenshots/setup.png` (placeholder)
-> - **Live Conversational Cockpit:** `docs/screenshots/live-session.png` (placeholder)
-> - **Executive Report & 7-Day Plan:** `docs/screenshots/report.png` (placeholder)
-> - **Progress & Topic Heatmap:** `docs/screenshots/progress-heatmap.png` (placeholder)
 
 ---
 
