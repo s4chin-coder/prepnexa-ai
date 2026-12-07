@@ -1,246 +1,182 @@
-# Prepnexa AI – Production-Ready AI Interview Platform
+# PrepNexa AI
 
-Prepnexa AI is a production-ready AI interview platform built using the MERN stack. It helps users practice technical and HR interviews through resume-based question generation, voice-enabled interview rounds, intelligent feedback, credit-based access, and online payments using Razorpay.
-
-This is not a basic CRUD project. It is a SaaS-style full stack application focused on real-world architecture, authentication, payments, deployment, and polished user experience.
+> Conversational AI placement-interview studio for practicing Technical, HR, and Mixed rounds with resume-grounded questions, adaptive follow-ups, rubric-calibrated scoring, 7-day preparation plans, and progress heatmaps.
 
 ---
 
-## 🚀 Live Demo
+## Overview
 
-👉 **Live Project:**  
-[Prepnexa AI Live Demo](https://prepnexa-ai-client.onrender.com/)
+**PrepNexa AI** is a full-stack placement preparation platform built to simulate realistic campus-placement and early-career software interviews.
 
----
-
-## ✨ Features
-
-- Resume upload and analysis
-- AI-generated interview questions
-- Technical and HR interview modes
-- Timed interview workflow
-- Voice-based interview interaction
-- Intelligent feedback after each answer
-- Final interview performance report
-- User interview history tracking
-- Credit-based interview access system
-- Razorpay payment integration
-- Firebase Google authentication
-- Smooth animations using Framer Motion
-- Fully deployed MERN stack application
+Candidates can upload a text-based PDF resume (or enter setup manually), choose **Practice Mode** (hints allowed) or **Real Mode**, select company style presets (**General**, **Product**, **Service**, **Startup**, **FinTech**), answer via **Web Speech voice** or **keyboard**, and review post-session coaching reports with spoken rewrites, **Retry 3 Weakest** drills, **Share-Safe** PDF exports, and cross-session **Topic Heatmaps**.
 
 ---
 
-## 🛠 Tech Stack
+## Demo & Screenshots
+
+> Add links or screenshots before final submission:
+> - **Setup & Resume Analyzer:** `docs/screenshots/setup.png` (placeholder)
+> - **Live Conversational Cockpit:** `docs/screenshots/live-session.png` (placeholder)
+> - **Executive Report & 7-Day Plan:** `docs/screenshots/report.png` (placeholder)
+> - **Progress & Topic Heatmap:** `docs/screenshots/progress-heatmap.png` (placeholder)
+
+---
+
+## Tech Stack
 
 ### Frontend
-- React.js
-- Redux Toolkit
-- Tailwind CSS
-- Framer Motion
-- Axios
+- **React 19** + **Vite 7**
+- **Redux Toolkit** & **React Router**
+- **Tailwind CSS** (Light & Executive Dark themes)
+- **Axios**
+- **Firebase Auth** (Google Sign-In ID token verification)
+- **Recharts** (Score Trajectory & Topic Breakdown charts)
+- **jsPDF** + **jspdf-autotable** (Full & Share-Safe PDF reports)
+- **Motion** & **React Icons**
+- **Vitest** + **React Testing Library**
 
 ### Backend
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- Multer
-- Firebase Authentication
-- Razorpay
-
-### Deployment
-- Render
-
----
-
-## 📌 Project Highlights
-
-- SaaS-style full stack architecture
-- Resume-driven personalized interview generation
-- Real-time interview simulation experience
-- Voice input and AI voice output support
-- Secure authentication and protected routes
-- Credit & payment system for monetization
-- Production-ready deployment structure
-- Modern responsive UI with animations
+- **Node.js** + **Express 5**
+- **MongoDB** + **Mongoose 9** (`sanitizeFilter: true`, indexed queries)
+- **OpenRouter API** (`openai/gpt-4o-mini` / `google/gemini-2.5-flash` via structured JSON gateway)
+- **Zod** (Startup env validation, request/param validation, LLM contract validation)
+- **Pino** + **pino-http** (Structured logging with token/cookie/answer/resume redaction)
+- **Helmet**, **CORS**, **express-rate-limit**, CSRF header guard
+- **Firebase Admin SDK** (`verifyIdToken`) + **JWT** HTTP-only cookies
+- **Razorpay** (Idempotent verification + raw-body HMAC webhook)
+- **Multer** + **pdfjs-dist** (Text-PDF extraction + startup temp cleanup)
+- **Vitest** + **Supertest**
 
 ---
 
-## ⚙️ Workflow
+## Architecture Flow
 
-### 1️⃣ Interview Setup
-Users enter their target role, experience level, and preferred interview mode. They can also upload their resume for personalized interview generation.
-
-### 2️⃣ AI Interview Round
-The platform generates interview questions dynamically and conducts a timed interview session. Users can answer using voice or text, and AI provides feedback after every response.
-
-### 3️⃣ Final Performance Report
-After completing the interview, users receive:
-- Performance summary
-- AI-generated feedback
-- Strengths and weaknesses analysis
-- Areas for improvement
-
----
-
-## 🔐 Authentication
-
-This project uses Firebase Google Authentication for secure login and account management.
+```text
+React + Vite UI (ErrorBoundary + Cold-Start Probe)
+   │  REST + Credentials (HTTP-only JWT Cookie + X-Requested-With)
+   ▼
+Express 5 API (Helmet -> CORS -> Webhook Raw -> JSON 100kb -> Pino -> Rate Limit -> CSRF)
+   │
+   ├──▶ Routes (Zod body/query/ObjectId validation)
+   │      └──▶ Controllers
+   │             └──▶ Services (sessionService / questionService / reportService / scoring / resume)
+   │                    ├──▶ OpenRouter LLM Gateway (Zod schema repair + timeout/retry)
+   │                    ├──▶ Razorpay API (Order + Signature + Payment Fetch + Webhook)
+   │                    └──▶ MongoDB Atlas (Mongoose models & indexes)
+```
 
 ---
 
-## 💳 Payments & Credits
+## Project Structure
 
-Prepnexa AI includes a credit-based system where users can purchase interview credits using Razorpay to unlock interview sessions and premium features.
+```text
+prepnexa-ai-main/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                 # Lint, server tests, client tests, production build
+├── client/
+│   ├── public/
+│   └── src/
+│       ├── assets/
+│       ├── components/
+│       │   ├── interview/         # InterviewOrbPanel, AnswerComposer, EndSessionModal, MicLevelBars
+│       │   ├── report/            # RetryWeakestModal, QuestionReviewList, PrepPlanSection
+│       │   ├── setup/             # SetupConfigPanel, ResumeSourceCard, setupConstants
+│       │   ├── ErrorBoundary.jsx
+│       │   ├── Navbar.jsx
+│       │   ├── Step1SetUp.jsx
+│       │   ├── Step2Interview.jsx
+│       │   └── Step3Report.jsx
+│       ├── hooks/                 # useSpeechRecognition, useTextToSpeech
+│       ├── pages/                 # Home, Auth, InterviewPage, InterviewHistory, InterviewReport, Pricing
+│       ├── redux/                 # userSlice, store
+│       ├── tests/                 # components.test.jsx (React Testing Library)
+│       ├── utils/                 # apiError, firebase, reportPdf, sentry
+│       ├── App.jsx
+│       └── main.jsx
+├── server/
+│   ├── config/                    # connectDb, env (Zod), token
+│   ├── controllers/               # auth, interview, payment, user
+│   ├── lib/                       # errors, logger (Pino), sentry
+│   ├── middlewares/               # csrf, isAuth, multer, rateLimit, validate
+│   ├── models/                    # interview, payment, resumeProfile, user
+│   ├── routes/                    # auth, interview, payment, user
+│   ├── schemas/                   # aiContracts (Zod)
+│   ├── services/                  # interview, sessionService, questionService, reportService, scoring, resume, openRouter, razorpay
+│   ├── tests/                     # aiPipeline, apiSecurity, authSecurity, paymentSecurity, serverHardening
+│   └── index.js
+├── .env.example
+├── .gitignore
+└── README.md
+```
 
 ---
 
-## 🌐 Deployment
+## Local Setup
 
-The complete MERN stack application is deployed on Render.
+### 1. Install Dependencies
+```bash
+cd server && npm install
+cd ../client && npm install
+```
 
-Frontend:  
-[Prepnexa AI Frontend](https://prepnexa-ai-client.onrender.com/)
+### 2. Configure Environment Variables
+Copy `.env.example` values into `server/.env` and `client/.env` (never commit `.env` files).
+
+### 3. Run Locally
+```bash
+# Terminal 1 (Backend on http://localhost:5000)
+cd server && npm run dev
+
+# Terminal 2 (Frontend on http://localhost:5173)
+cd client && npm run dev
+```
 
 ---
 
-## 📁 Folder Structure
+## Deployment Guide (Render + Vercel + MongoDB Atlas)
+
+### 1. MongoDB Atlas
+- Create an Atlas cluster and a **least-privilege database user** (`readWrite` on the `prepnexa` database only—not `atlasAdmin`).
+- Configure **Network Access (IP Allowlist)** to allow Render's outbound IPs (or `0.0.0.0/0` only if required by Render free tier, paired with a strong password and TLS).
+
+### 2. Backend on Render
+- Create a **Web Service** pointing to `server/`:
+  - **Build Command:** `npm ci`
+  - **Start Command:** `node index.js`
+  - **Health Check Path:** `/health`
+- Set environment variables:
+  - `NODE_ENV=production`
+  - `PORT=5000` (or Render's injected `PORT`)
+  - `MONGO_URI=<atlas-connection-string>`
+  - `JWT_SECRET=<strong-random-secret>`
+  - `CLIENT_URL=https://your-app.vercel.app` (comma-separated if multiple origins)
+  - `OPENROUTER_API_KEY`, `FIREBASE_PROJECT_ID`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+  - Optional: `SENTRY_DSN`
+- Cross-site cookies in production automatically use `secure: true` and `sameSite: "none"` so Vercel (`https://`) can send HTTP-only auth cookies to Render (`https://`).
+
+### 3. Frontend on Vercel
+- Import the repo with **Root Directory** set to `client`.
+- **Build Command:** `npm run build` | **Output Directory:** `dist`
+- Set `VITE_SERVER_URL=https://your-api.onrender.com`, Firebase `VITE_FIREBASE_*` keys, `VITE_RAZORPAY_KEY_ID`, and optional `VITE_SENTRY_DSN`.
+- If Render's free tier is sleeping on cold start, the client automatically probes `GET /health` and shows a `"Waking up the server..."` banner after 3 seconds.
+
+---
+
+## Known Limitations
+
+- **Text-Based PDFs Only:** Resume parsing uses `pdfjs-dist` text extraction. Scanned or image-only PDFs are rejected (`UNREADABLE_OR_SCANNED_PDF`) because OCR is not included.
+- **Browser Speech Support:** `Web Speech API` (`SpeechRecognition` / `SpeechSynthesis`) is best supported in Chromium desktop browsers; Firefox and some mobile browsers lack `SpeechRecognition` and automatically fall back to keyboard input.
+- **Coaching Signal Only:** Scores, spoken rewrites, transcript-only communication signals (WPM, filler count, pauses), and 7-day prep plans are AI-assisted practice signals and do not constitute automated hiring or placement judgments.
+- **Test-Mode Payments:** Razorpay integration runs in test mode for demonstration; no real money is charged.
+
+---
+
+## Verification Commands
 
 ```bash
-client/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   ├── redux/
-│   ├── assets/
-│   └── App.jsx
-
-server/
-├── controllers/
-├── models/
-├── routes/
-├── middleware/
-├── utils/
-└── server.js
+cd server && npm test
+cd client && npm run lint
+cd client && npm test -- --run
+cd client && npm run build
 ```
-
----
-
-## 🔑 Environment Variables
-
-### Client `.env`
-
-```env
-VITE_SERVER_URL=your_backend_url
-VITE_FIREBASE_API_KEY=your_key
-VITE_FIREBASE_AUTH_DOMAIN=your_domain
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-```
-
-### Server `.env`
-
-```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-FIREBASE_PROJECT_ID=your_firebase_project_id
-RAZORPAY_KEY_ID=your_razorpay_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_key_secret
-CLIENT_URL=your_frontend_url
-JWT_SECRET=your_jwt_secret
-```
-
----
-
-## 📦 Installation & Setup
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/your-username/prepnexa-ai.git
-cd prepnexa-ai
-```
-
-### 2. Install Frontend Dependencies
-
-```bash
-cd client
-npm install
-```
-
-### 3. Install Backend Dependencies
-
-```bash
-cd ../server
-npm install
-```
-
-### 4. Configure Environment Variables
-
-Create `.env` files inside both `client` and `server` folders.
-
-### 5. Run Backend Server
-
-```bash
-cd server
-npm run dev
-```
-
-### 6. Run Frontend
-
-```bash
-cd client
-npm run dev
-```
-
----
-
-## 🎯 Use Cases
-
-- Interview preparation for students and job seekers
-- Technical and HR interview practice
-- Final year major project submission
-- SaaS-style portfolio project
-- Learning real-world MERN stack architecture
-- Freelance startup product foundation
-
----
-
-## 🚀 What Makes This Project Different
-
-- Not a basic CRUD application
-- AI-powered interview generation
-- Resume-based personalized interview flow
-- Combines authentication, payments, file uploads, reporting, and deployment
-- Designed with a real product mindset
-- Production-ready scalable architecture
-
----
-
-## 🔮 Future Improvements
-
-- Admin dashboard
-- Multi-language interview support
-- Advanced analytics and score visualization
-- Company-specific mock interview modes
-- Subscription plans
-- Webcam-based interview simulation
-- AI-generated coding interview rounds
-
----
-
-## 👨‍💻 Author
-
-**Manish Kumar**  
-Full Stack Developer | MERN Stack Developer
-- LinkedIn: https://www.linkedin.com/in/manish-kumar-7b0535229/
-
----
-
-## 📄 License
-
-This project is for educational and portfolio purposes.  
-You can add an MIT License for open-source distribution if required.

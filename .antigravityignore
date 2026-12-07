@@ -1,0 +1,19 @@
+# Generated dependencies and outputs
+**/node_modules/
+**/.venv/
+**/venv/
+**/dist/
+**/build/
+
+# Repository metadata
+.git/
+
+# Dependency lockfiles
+package-lock.json
+**/package-lock.json
+yarn.lock
+**/yarn.lock
+pnpm-lock.yaml
+**/pnpm-lock.yaml
+bun.lockb
+**/bun.lockb

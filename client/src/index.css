@@ -10,9 +10,9 @@ html.dark {
 }
 
 body {
-  @apply bg-white text-gray-900 transition-colors duration-300;
+  @apply bg-slate-50 text-slate-900 transition-colors duration-300;
 }
 
 html.dark body {
-  @apply bg-slate-950 text-white;
+  @apply bg-[#090d16] text-slate-100;
 }

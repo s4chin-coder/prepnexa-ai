@@ -1,3 +1,5 @@
+import { getApp, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import genToken from "../config/token.js";
 import User from "../models/user.model.js";
 
@@ -11,31 +13,83 @@ const cookieOptions = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
+function getFirebaseAuth() {
+  if (getApps().length === 0) {
+    initializeApp({
+      projectId: process.env.FIREBASE_PROJECT_ID,
+    });
+  }
+  return getAuth(getApp());
+}
+
+function extractIdToken(req) {
+  const authHeader = req.get?.("Authorization") || req.headers?.authorization || "";
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    return authHeader.slice(7).trim();
+  }
+  if (typeof req.body?.idToken === "string" && req.body.idToken.trim()) {
+    return req.body.idToken.trim();
+  }
+  return "";
+}
+
 export const googleAuth = async (req, res) => {
   try {
-    const { name, email } = req.body;
-
-    if (!email) {
-      return res.status(400).json({ message: "Email is required" });
+    const idToken = extractIdToken(req);
+    if (!idToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Firebase ID token is required",
+      });
     }
 
-    let user = await User.findOne({ email });
+    let decoded;
+    try {
+      decoded = await getFirebaseAuth().verifyIdToken(idToken);
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired Firebase ID token",
+      });
+    }
+
+    if (!decoded || decoded.email_verified !== true || !decoded.email || !decoded.uid) {
+      return res.status(401).json({
+        success: false,
+        message: "Verified Google email is required",
+      });
+    }
+
+    const firebaseUid = decoded.uid;
+    const email = decoded.email;
+    const name =
+      (typeof decoded.name === "string" && decoded.name.trim()) ||
+      email.split("@")[0] ||
+      "User";
+
+    let user = await User.findOne({ firebaseUid });
 
     if (!user) {
-      user = await User.create({
-        name: name || "User",
-        email,
-      });
+      user = await User.findOne({ email });
+      if (user) {
+        user.firebaseUid = firebaseUid;
+        if (!user.name || user.name.trim() === "") {
+          user.name = name;
+        }
+        await user.save();
+      } else {
+        user = await User.create({
+          name,
+          email,
+          firebaseUid,
+        });
+      }
     } else if (!user.name || user.name.trim() === "") {
-      user = await User.findByIdAndUpdate(
-        user._id,
-        { $set: { name: name || "User" } },
-        { new: true }
-      );
+      user.name = name;
+      await user.save();
     }
 
     const token = await genToken(user._id);
-
     res.cookie("token", token, cookieOptions);
 
     return res.status(200).json({

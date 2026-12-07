@@ -1,410 +1,359 @@
 import React, { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
-import {
-  FaFileUpload,
-  FaRegFileAlt,
-  FaBriefcase,
-  FaUserTie,
-} from "react-icons/fa";
-import { HiSparkles } from "react-icons/hi2";
 import { FiArrowRight } from "react-icons/fi";
 import axios from "axios";
 import { ServerUrl } from "../App";
 import { useDispatch, useSelector } from "react-redux";
 import { setUserData } from "../redux/userSlice";
+import { getApiErrorMessage } from "../utils/apiError";
+import SetupConfigPanel from "./setup/SetupConfigPanel";
+import {
+  DURATION_PILLS,
+  MAX_TARGET_JD_CHARS,
+} from "./setup/setupConstants";
+import ResumeSourceCard from "./setup/ResumeSourceCard";
 
 function Step1Setup({ onStart }) {
   const { userData } = useSelector((state) => state.user);
   const dispatch = useDispatch();
   const fileInputRef = useRef(null);
 
-  const [role, setRole] = useState("");
-  const [experience, setExperience] = useState("");
-  const [mode, setMode] = useState("Technical");
+  const [roleInput, setRoleInput] = useState(null);
+  const [experienceInput, setExperienceInput] = useState(null);
+  const [modeInput, setModeInput] = useState(null);
+  const [sessionMode, setSessionMode] = useState("practice");
+  const [companyPreset, setCompanyPreset] = useState("General");
+  const [durationMode, setDurationMode] = useState("standard_30");
+  const [targetJd, setTargetJd] = useState("");
+  const [showJdDrawer, setShowJdDrawer] = useState(false);
+
   const [resumeFile, setResumeFile] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [showPdfDropzone, setShowPdfDropzone] = useState(false);
+  const [resumeId, setResumeId] = useState("");
+  const [resumePreview, setResumePreview] = useState(null);
+  const [useSavedResume, setUseSavedResume] = useState(false);
+  const [uploadWarnings, setUploadWarnings] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [projects, setProjects] = useState([]);
-  const [skills, setSkills] = useState([]);
-  const [resumeText, setResumeText] = useState("");
+  const [projectsInput, setProjectsInput] = useState(null);
+  const [skillsInput, setSkillsInput] = useState(null);
   const [analysisDone, setAnalysisDone] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState("");
 
+  const role =
+    roleInput ??
+    userData?.role ??
+    userData?.targetRole ??
+    userData?.jobRole ??
+    userData?.profile?.role ??
+    "";
+
+  const experience =
+    experienceInput ??
+    userData?.experience ??
+    userData?.yearsOfExperience ??
+    userData?.profile?.experience ??
+    "";
+
+  const mode =
+    modeInput ??
+    (["Technical", "HR", "Mixed"].includes(userData?.interviewMode)
+      ? userData.interviewMode
+      : "Technical");
+
+  const skills =
+    skillsInput ??
+    (Array.isArray(userData?.skills) && userData.skills.length > 0 ? userData.skills : []);
+
+  const projects =
+    projectsInput ??
+    (Array.isArray(userData?.projects) && userData.projects.length > 0 ? userData.projects : []);
+
   useEffect(() => {
-    if (!userData) return;
+    let active = true;
+    const fetchLatestResume = async () => {
+      try {
+        const res = await axios.get(`${ServerUrl}/api/interview/resume/latest`, {
+          withCredentials: true,
+        });
+        const latest = res?.data?.resume;
+        if (!active || !latest?.resumeId) return;
 
-    setRole(
-      userData.role ||
-        userData.targetRole ||
-        userData.jobRole ||
-        userData.profile?.role ||
-        ""
-    );
+        setResumeId(latest.resumeId);
+        setResumePreview(latest.profilePreview || null);
+        setUseSavedResume(true);
+      } catch {
+        // Ignore if user has no prior saved resume
+      }
+    };
 
-    setExperience(
-      userData.experience ||
-        userData.yearsOfExperience ||
-        userData.profile?.experience ||
-        ""
-    );
+    fetchLatestResume();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-    setMode(userData.interviewMode === "HR" ? "HR" : "Technical");
-
-    if (Array.isArray(userData.skills) && userData.skills.length > 0) {
-      setSkills(userData.skills);
-    } else if (
-      Array.isArray(userData.profile?.skills) &&
-      userData.profile.skills.length > 0
-    ) {
-      setSkills(userData.profile.skills);
+  const validateAndSelectFile = (file) => {
+    if (!file) return;
+    const isPdf =
+      file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      setError("Only PDF resume files are supported.");
+      return;
     }
+    setError("");
+    setResumeFile(file);
+  };
 
-    if (Array.isArray(userData.projects) && userData.projects.length > 0) {
-      setProjects(userData.projects);
-    } else if (
-      Array.isArray(userData.profile?.projects) &&
-      userData.profile.projects.length > 0
-    ) {
-      setProjects(userData.profile.projects);
-    }
-  }, [userData]);
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) return;
+    validateAndSelectFile(file);
+    e.target.value = "";
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0] || null;
+    validateAndSelectFile(file);
+  };
 
   const handleUploadResume = async () => {
     if (!resumeFile || analyzing) return;
 
     setError("");
     setAnalyzing(true);
+    setUploadWarnings([]);
 
     const formData = new FormData();
     formData.append("resume", resumeFile);
 
     try {
-      const result = await axios.post(
-        `${ServerUrl}/api/interview/resume`,
-        formData,
-        { withCredentials: true }
-      );
+      const result = await axios.post(`${ServerUrl}/api/interview/resume`, formData, {
+        withCredentials: true,
+      });
 
-      const parsedRole = result?.data?.role || "";
-      const parsedExperience = result?.data?.experience || "";
-      const parsedProjects = Array.isArray(result?.data?.projects)
-        ? result.data.projects
-        : [];
-      const parsedSkills = Array.isArray(result?.data?.skills)
-        ? result.data.skills
-        : [];
-      const parsedResumeText = result?.data?.resumeText || "";
+      const newResumeId = result?.data?.resumeId || "";
+      const preview = result?.data?.profilePreview || null;
+      const warnings = Array.isArray(result?.data?.warnings) ? result.data.warnings : [];
 
-      setRole(parsedRole);
-      setExperience(parsedExperience);
-      setProjects(parsedProjects);
-      setSkills(parsedSkills);
-      setResumeText(parsedResumeText);
+      if (newResumeId && preview) {
+        setResumeId(newResumeId);
+        setResumePreview(preview);
+        setUseSavedResume(true);
+        setShowPdfDropzone(false);
+        setRoleInput(preview.role || "");
+        setExperienceInput(preview.experience?.summary || "");
+        setSkillsInput(
+          Array.isArray(preview.skills)
+            ? preview.skills.map((s) => (typeof s === "string" ? s : s.name))
+            : []
+        );
+        setProjectsInput(
+          Array.isArray(preview.projects)
+            ? preview.projects.map((p) => (typeof p === "string" ? p : p.name))
+            : []
+        );
+      }
+
+      setUploadWarnings(warnings);
       setAnalysisDone(true);
-    } catch (error) {
-      console.error("Resume upload error:", error);
-      console.error("Resume upload response:", error?.response?.data);
-
-      setError(
-        error?.response?.data?.message || "Resume analysis failed. Please try again."
-      );
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Resume analysis failed. Please try again."));
     } finally {
       setAnalyzing(false);
     }
   };
 
+  const applyJdPreset = (preset) => {
+    setTargetJd(preset.jd.slice(0, MAX_TARGET_JD_CHARS));
+    if (!useSavedResume || !resumeId) {
+      setRoleInput(preset.role);
+      if (!experience.trim()) setExperienceInput("1-2 Years");
+      setSkillsInput(preset.skills);
+    }
+  };
+
+  const isValidObjectId = (val) =>
+    typeof val === "string" && /^[0-9a-fA-F]{24}$/.test(val.trim());
+  const hasValidResumeId = Boolean(useSavedResume && isValidObjectId(resumeId));
+
+  const canStart =
+    !loading &&
+    (hasValidResumeId
+      ? true
+      : role.trim().length >= 2 && experience.trim().length >= 2);
+
   const handleStart = async () => {
-    if (!role.trim() || !experience.trim() || loading) return;
+    if (!canStart) return;
 
     setError("");
     setLoading(true);
 
-    const payload = {
-      role: role.trim(),
-      experience: experience.trim(),
-      mode,
-      resumeText: resumeText || "",
-      projects: Array.isArray(projects) ? projects : [],
-      skills: Array.isArray(skills) ? skills : [],
-    };
+    if (typeof window !== "undefined") {
+      const cachedResumeId = localStorage.getItem("resumeId");
+      if (cachedResumeId && !isValidObjectId(cachedResumeId)) {
+        localStorage.removeItem("resumeId");
+      }
+    }
+
+    const trimmedJd = targetJd.trim().slice(0, MAX_TARGET_JD_CHARS);
+    const payload = hasValidResumeId
+      ? {
+          mode,
+          durationMode,
+          sessionMode,
+          companyPreset,
+          targetJd: trimmedJd,
+          resumeId: resumeId.trim(),
+        }
+      : {
+            mode,
+            durationMode,
+            sessionMode,
+            companyPreset,
+            targetJd: trimmedJd,
+            manualSetup: {
+              role: role.trim().slice(0, 100),
+              experience: experience.trim().slice(0, 240),
+              skills: (Array.isArray(skills) ? skills : [])
+                .map((s) => (typeof s === "string" ? s.trim() : s?.name || ""))
+                .filter(Boolean)
+                .slice(0, 12),
+              projects: (Array.isArray(projects) ? projects : [])
+                .map((p) => (typeof p === "string" ? p.trim() : p?.name || ""))
+                .filter(Boolean)
+                .slice(0, 4),
+            },
+          };
 
     try {
-      const result = await axios.post(
-        `${ServerUrl}/api/interview/generate-questions`,
-        payload,
-        { withCredentials: true }
-      );
+      const result = await axios.post(`${ServerUrl}/api/interview/create`, payload, {
+        withCredentials: true,
+      });
 
       if (userData) {
         dispatch(
           setUserData({
             ...userData,
-            role: payload.role,
-            experience: payload.experience,
-            interviewMode: payload.mode,
-            skills: payload.skills,
-            projects: payload.projects,
-            credits: result?.data?.creditsLeft,
+            interviewMode: mode,
+            credits: result?.data?.creditsLeft ?? userData.credits,
           })
         );
       }
 
-      onStart(result.data);
-    } catch (error) {
-      console.error("Start interview error:", error);
-      console.error("Start interview response:", error?.response?.data);
-
-      setError(
-        error?.response?.data?.message ||
-          "Unable to start the interview right now."
-      );
+      onStart({
+        ...result.data,
+        userName: userData?.name || "Candidate",
+      });
+    } catch (err) {
+      if (
+        err?.response?.status === 404 &&
+        err?.response?.data?.code === "RESUME_NOT_FOUND"
+      ) {
+        setResumeId("");
+        setResumePreview(null);
+        setUseSavedResume(false);
+      }
+      setError(getApiErrorMessage(err, "Unable to start the interview right now."));
     } finally {
       setLoading(false);
     }
   };
 
+  const selectedPacingLabel =
+    DURATION_PILLS.find((d) => d.value === durationMode)?.label || "30 Min Standard Round";
+
   return (
-    <div className="relative overflow-hidden rounded-[30px] bg-white text-slate-900 transition-colors dark:bg-[#050816] dark:text-white">
-      <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-500/20" />
-      <div className="absolute bottom-[-120px] right-[-120px] h-[320px] w-[320px] rounded-full bg-cyan-500/10 blur-3xl dark:bg-cyan-500/20" />
+    <div className="mx-auto max-w-6xl">
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <SetupConfigPanel
+          mode={mode}
+          onSelectMode={setModeInput}
+          sessionMode={sessionMode}
+          onSelectSessionMode={setSessionMode}
+          companyPreset={companyPreset}
+          onSelectCompanyPreset={setCompanyPreset}
+          durationMode={durationMode}
+          onSelectDuration={setDurationMode}
+          targetJd={targetJd}
+          onChangeTargetJd={setTargetJd}
+          showJdDrawer={showJdDrawer}
+          onToggleJdDrawer={() => setShowJdDrawer((prev) => !prev)}
+          onApplyPreset={applyJdPreset}
+        />
 
-      <div className="absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.04)_1px,transparent_1px)] bg-[size:55px_55px] dark:bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)]" />
+        <div className="space-y-4 lg:sticky lg:top-20 lg:col-span-5">
+          <ResumeSourceCard
+            resumeId={resumeId}
+            resumePreview={resumePreview}
+            useSavedResume={useSavedResume}
+            showPdfDropzone={showPdfDropzone}
+            onToggleDropzone={() => {
+              setShowPdfDropzone((prev) => !prev);
+              if (!useSavedResume) setUseSavedResume(true);
+            }}
+            onToggleManual={() => {
+              setUseSavedResume((prev) => !prev);
+              setShowPdfDropzone(false);
+            }}
+            role={role}
+            onChangeRole={setRoleInput}
+            experience={experience}
+            onChangeExperience={setExperienceInput}
+            fileInputRef={fileInputRef}
+            resumeFile={resumeFile}
+            isDragging={isDragging}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            onFileChange={handleFileChange}
+            onUploadResume={handleUploadResume}
+            analyzing={analyzing}
+            analysisDone={analysisDone}
+            uploadWarnings={uploadWarnings}
+          />
 
-      <div className="relative z-10 flex min-h-[720px] items-center justify-center px-4 py-10">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="w-full max-w-6xl overflow-hidden rounded-[34px] border border-slate-200 bg-white/90 shadow-xl backdrop-blur-2xl dark:border-white/10 dark:bg-white/5 dark:shadow-[0_0_80px_rgba(16,185,129,0.08)]"
-        >
-          <div className="grid lg:grid-cols-[1.1fr_500px]">
-            <div className="relative hidden border-r border-slate-200 bg-slate-50 lg:flex dark:border-white/10 dark:bg-transparent">
-              <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 via-transparent to-cyan-500/10" />
-
-              <div className="relative flex flex-col justify-between p-10">
-                <div>
-                  <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300">
-                    <HiSparkles />
-                    AI Powered Interview Suite
-                  </div>
-
-                  <h1 className="max-w-lg text-5xl font-bold leading-[1.1] text-slate-900 dark:text-white">
-                    Smart AI
-                    <span className="bg-gradient-to-r from-emerald-500 to-cyan-500 bg-clip-text text-transparent dark:from-emerald-400 dark:to-cyan-400">
-                      {" "}
-                      Interview Platform
-                    </span>
-                  </h1>
-
-                  <p className="mt-6 max-w-xl text-base leading-7 text-slate-600 dark:text-slate-300">
-                    Intelligent interview workflows with resume analysis,
-                    adaptive AI questioning, technical evaluation, and
-                    personalized interview experiences.
-                  </p>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/5">
-                    <div className="rounded-2xl bg-emerald-100 p-3 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                      <FaUserTie size={20} />
-                    </div>
-
-                    <div>
-                      <h3 className="font-semibold text-slate-900 dark:text-white">
-                        AI Interview Sessions
-                      </h3>
-
-                      <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                        Technical and HR interview rounds generated dynamically
-                        with AI.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/5">
-                    <div className="rounded-2xl bg-cyan-100 p-3 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300">
-                      <FaBriefcase size={20} />
-                    </div>
-
-                    <div>
-                      <h3 className="font-semibold text-slate-900 dark:text-white">
-                        Resume Intelligence
-                      </h3>
-
-                      <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                        Analyze projects, skills and experience to create
-                        personalized interview questions.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-zinc-300">
+              <span className="font-semibold">
+                {mode} • {selectedPacingLabel}
+              </span>
+              <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                {useSavedResume && resumeId ? "Resume Ready" : "Manual Setup"} • Cost: 50 Credits
+              </span>
             </div>
 
-            <div className="relative p-6 sm:p-10">
-              <div className="mx-auto max-w-md">
-                <div className="mb-8">
-                  <p className="text-sm font-semibold uppercase tracking-[0.3em] text-emerald-600 dark:text-emerald-400">
-                    PREPNEXA AI
-                  </p>
-
-                  <h2 className="mt-4 text-3xl font-bold text-slate-900 dark:text-white">
-                    Interview Dashboard
-                  </h2>
-
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                    Configure your interview preferences to continue.
-                  </p>
-                </div>
-
-                <div className="space-y-5">
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Target Role
-                    </label>
-
-                    <input
-                      type="text"
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                      placeholder="Frontend Developer"
-                      className="w-full rounded-2xl border border-slate-300 bg-white px-5 py-4 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-emerald-400 dark:focus:bg-white/10 dark:focus:ring-emerald-500/10"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Experience
-                    </label>
-
-                    <input
-                      type="text"
-                      value={experience}
-                      onChange={(e) => setExperience(e.target.value)}
-                      placeholder="Fresher / 2 Years"
-                      className="w-full rounded-2xl border border-slate-300 bg-white px-5 py-4 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-emerald-400 dark:focus:bg-white/10 dark:focus:ring-emerald-500/10"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Interview Mode
-                    </label>
-
-                    <select
-                      value={mode}
-                      onChange={(e) => setMode(e.target.value)}
-                      className="w-full rounded-2xl border border-slate-300 bg-white px-5 py-4 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:border-emerald-400 dark:focus:bg-white/10 dark:focus:ring-emerald-500/10"
-                    >
-                      <option value="Technical">Technical</option>
-                      <option value="HR">HR</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Resume Upload
-                    </label>
-
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      className="group cursor-pointer rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-5 transition-all hover:border-emerald-400 hover:bg-emerald-50 dark:border-white/15 dark:bg-white/5 dark:hover:border-emerald-400/40 dark:hover:bg-emerald-500/5"
-                    >
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-xl text-white shadow-lg">
-                            {resumeFile ? <FaRegFileAlt /> : <FaFileUpload />}
-                          </div>
-
-                          <div>
-                            <p className="max-w-[180px] truncate text-sm font-medium text-slate-900 dark:text-white">
-                              {resumeFile ? resumeFile.name : "Upload Resume"}
-                            </p>
-
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                              PDF / DOC / DOCX
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleUploadResume();
-                          }}
-                          disabled={!resumeFile || analyzing}
-                          className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-all hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black"
-                        >
-                          {analyzing
-                            ? "Analyzing..."
-                            : analysisDone
-                            ? "Re-analyze"
-                            : "Analyze"}
-                        </button>
-                      </div>
-                    </div>
-
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,.doc,.docx"
-                      hidden
-                      onChange={(e) =>
-                        setResumeFile(e.target.files?.[0] || null)
-                      }
-                    />
-                  </div>
-
-                  {analysisDone && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-400/20 dark:bg-emerald-500/10"
-                    >
-                      <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                        Resume analyzed successfully
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {skills.slice(0, 6).map((skill, index) => (
-                          <span
-                            key={index}
-                            className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs text-slate-700 dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {error && (
-                    <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
-                      {error}
-                    </div>
-                  )}
-
-                  <button
-                    onClick={handleStart}
-                    disabled={!role.trim() || !experience.trim() || loading}
-                    className="group mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-5 py-4 text-sm font-semibold text-white transition-all hover:scale-[1.01] hover:shadow-[0_0_30px_rgba(16,185,129,0.25)] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {loading ? "Starting Interview..." : "Start Interview"}
-
-                    {!loading && (
-                      <FiArrowRight className="transition-transform group-hover:translate-x-1" />
-                    )}
-                  </button>
-
-                  <p className="pt-2 text-center text-xs text-slate-500 dark:text-slate-500">
-                    Powered by intelligent AI interview workflows
-                  </p>
-                </div>
-              </div>
+            <div className="mb-3 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+              <span className="text-slate-600 dark:text-zinc-400">Your Credit Balance</span>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {userData?.credits ?? 0} Credits
+              </span>
             </div>
+
+            {error && (
+              <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300">
+                {error}
+              </div>
+            )}
+
+            <button
+              onClick={handleStart}
+              disabled={!canStart}
+              aria-label="Start Interview"
+              className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-indigo-600 px-5 py-3.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? "Generating tailored questions..." : "Start Interview"}
+              {!loading && (
+                <FiArrowRight className="transition-transform group-hover:translate-x-1" />
+              )}
+            </button>
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

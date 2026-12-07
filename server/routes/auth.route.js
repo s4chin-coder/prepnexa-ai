@@ -1,11 +1,18 @@
-import express from "express"
-import { googleAuth, logOut } from "../controllers/auth.controller.js"
+import express from "express";
+import { z } from "zod";
+import { googleAuth, logOut } from "../controllers/auth.controller.js";
+import { authRateLimiter } from "../middlewares/rateLimit.js";
+import { validateBody } from "../middlewares/validate.js";
 
-const authRouter = express.Router()
+const GoogleAuthBodySchema = z
+  .object({
+    idToken: z.string().trim().min(1).max(8192).optional(),
+  })
+  .passthrough();
 
+const authRouter = express.Router();
 
-authRouter.post("/google",googleAuth)
-authRouter.get("/logout",logOut)
+authRouter.post("/google", authRateLimiter, validateBody(GoogleAuthBodySchema), googleAuth);
+authRouter.get("/logout", authRateLimiter, logOut);
 
-
-export default authRouter
+export default authRouter;

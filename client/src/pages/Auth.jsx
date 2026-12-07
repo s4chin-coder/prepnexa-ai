@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { BsRobot } from "react-icons/bs";
 import { IoSparkles } from "react-icons/io5";
 import { FcGoogle } from "react-icons/fc";
-import { motion } from "motion/react";
+import { motion as Motion } from "motion/react";
 import { signInWithPopup } from "firebase/auth";
 import { auth, provider } from "../utils/firebase";
 import axios from "axios";
@@ -22,21 +22,24 @@ function Auth({ isModel = false }) {
 
       const response = await signInWithPopup(auth, provider);
       const user = response.user;
+      const idToken = await user.getIdToken();
 
-      const name = user?.displayName || "User";
-      const email = user?.email;
-
-      if (!email) {
-        throw new Error("Google account email not available");
+      if (!idToken) {
+        throw new Error("Google ID token not available");
       }
 
       const result = await axios.post(
         `${ServerUrl}/api/auth/google`,
-        { name, email },
-        { withCredentials: true }
+        { idToken },
+        {
+          withCredentials: true,
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+          },
+        }
       );
 
-      dispatch(setUserData(result.data));
+      dispatch(setUserData(result.data?.user || result.data));
     } catch (error) {
       console.error(error);
       dispatch(setUserData(null));
@@ -54,7 +57,7 @@ function Auth({ isModel = false }) {
           : "flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-white to-emerald-50 px-6 py-20 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950"
       }`}
     >
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, y: -32 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7 }}
@@ -124,7 +127,7 @@ function Auth({ isModel = false }) {
           </div>
         </div>
 
-        <motion.button
+        <Motion.button
           onClick={handleGoogleAuth}
           whileHover={{ scale: loading ? 1 : 1.02 }}
           whileTap={{ scale: loading ? 1 : 0.98 }}
@@ -133,7 +136,7 @@ function Auth({ isModel = false }) {
         >
           <FcGoogle size={20} />
           {loading ? "Signing you in..." : "Continue with Google"}
-        </motion.button>
+        </Motion.button>
 
         {errorMsg && (
           <div className="mt-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
@@ -145,7 +148,7 @@ function Auth({ isModel = false }) {
           By continuing, you agree to use Prepnexa AI for interview practice and
           personalized performance evaluation.
         </p>
-      </motion.div>
+      </Motion.div>
     </div>
   );
 }

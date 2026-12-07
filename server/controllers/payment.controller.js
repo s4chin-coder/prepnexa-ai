@@ -18,6 +18,15 @@ const PLAN_CONFIG = {
   },
 };
 
+function timingSafeEqualHex(expectedHex, receivedHex) {
+  const bufA = Buffer.from(String(expectedHex || ""), "utf8");
+  const bufB = Buffer.from(String(receivedHex || ""), "utf8");
+  if (bufA.length === 0 || bufA.length !== bufB.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export const createOrder = async (req, res) => {
   try {
     const { planId } = req.body;
@@ -74,18 +83,18 @@ export const verifyPayment = async (req, res) => {
     }
 
     const body = `${razorpay_order_id}|${razorpay_payment_id}`;
-
     const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || "")
       .update(body)
       .digest("hex");
 
-    if (expectedSignature !== razorpay_signature) {
+    if (!timingSafeEqualHex(expectedSignature, razorpay_signature)) {
       return res.status(400).json({ message: "Invalid payment signature" });
     }
 
     const payment = await Payment.findOne({
       razorpayOrderId: razorpay_order_id,
+      userId: req.userId,
     });
 
     if (!payment) {
@@ -93,7 +102,7 @@ export const verifyPayment = async (req, res) => {
     }
 
     if (payment.status === "paid") {
-      const existingUser = await User.findById(payment.userId);
+      const existingUser = await User.findById(req.userId);
       return res.status(200).json({
         success: true,
         message: "Already processed",
@@ -101,13 +110,43 @@ export const verifyPayment = async (req, res) => {
       });
     }
 
-    payment.status = "paid";
-    payment.razorpayPaymentId = razorpay_payment_id;
-    await payment.save();
+    const rzpPayment = await razorpay.payments.fetch(razorpay_payment_id);
+    if (
+      !rzpPayment ||
+      rzpPayment.status !== "captured" ||
+      rzpPayment.order_id !== razorpay_order_id ||
+      Number(rzpPayment.amount) !== Number(payment.amount) * 100
+    ) {
+      return res.status(400).json({ message: "Payment not captured or amount mismatch" });
+    }
+
+    const claimed = await Payment.findOneAndUpdate(
+      {
+        razorpayOrderId: razorpay_order_id,
+        userId: req.userId,
+        status: "created",
+      },
+      {
+        $set: {
+          status: "paid",
+          razorpayPaymentId: razorpay_payment_id,
+        },
+      },
+      { new: true }
+    );
+
+    if (!claimed) {
+      const existingUser = await User.findById(req.userId);
+      return res.status(200).json({
+        success: true,
+        message: "Already processed",
+        user: existingUser,
+      });
+    }
 
     const updatedUser = await User.findByIdAndUpdate(
-      payment.userId,
-      { $inc: { credits: payment.credits } },
+      req.userId,
+      { $inc: { credits: claimed.credits } },
       { new: true }
     );
 
@@ -119,6 +158,75 @@ export const verifyPayment = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       message: `Failed to verify Razorpay payment: ${error.message}`,
+    });
+  }
+};
+
+export const razorpayWebhook = async (req, res) => {
+  try {
+    const signature =
+      req.get?.("X-Razorpay-Signature") || req.headers?.["x-razorpay-signature"];
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || "";
+
+    if (!signature || !webhookSecret) {
+      return res.status(400).json({ message: "Invalid webhook signature" });
+    }
+
+    const rawBody = Buffer.isBuffer(req.body)
+      ? req.body
+      : Buffer.from(
+          typeof req.body === "string" ? req.body : JSON.stringify(req.body || {})
+        );
+
+    const expectedSignature = crypto
+      .createHmac("sha256", webhookSecret)
+      .update(rawBody)
+      .digest("hex");
+
+    if (!timingSafeEqualHex(expectedSignature, signature)) {
+      return res.status(400).json({ message: "Invalid webhook signature" });
+    }
+
+    const payload = JSON.parse(rawBody.toString("utf8"));
+    if (payload?.event === "payment.captured") {
+      const entity = payload?.payload?.payment?.entity;
+      const orderId = entity?.order_id;
+      const paymentId = entity?.id;
+      const amountPaise = Number(entity?.amount);
+
+      if (orderId && paymentId) {
+        const payment = await Payment.findOne({ razorpayOrderId: orderId });
+        if (payment && amountPaise === Number(payment.amount) * 100) {
+          const claimed = await Payment.findOneAndUpdate(
+            {
+              razorpayOrderId: orderId,
+              userId: payment.userId,
+              status: "created",
+            },
+            {
+              $set: {
+                status: "paid",
+                razorpayPaymentId: paymentId,
+              },
+            },
+            { new: true }
+          );
+
+          if (claimed) {
+            await User.findByIdAndUpdate(
+              payment.userId,
+              { $inc: { credits: claimed.credits } },
+              { new: true }
+            );
+          }
+        }
+      }
+    }
+
+    return res.status(200).json({ received: true });
+  } catch (error) {
+    return res.status(500).json({
+      message: `Webhook error: ${error.message}`,
     });
   }
 };

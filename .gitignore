@@ -1,0 +1,16 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Dependencies & build outputs
+node_modules/
+server/node_modules/
+client/node_modules/
+dist/
+client/dist/
+dist-ssr/
+coverage/
+prepnexa-uploads/
+*.log
+.DS_Store

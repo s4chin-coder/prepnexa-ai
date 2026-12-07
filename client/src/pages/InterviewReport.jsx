@@ -4,16 +4,19 @@ import axios from "axios";
 import { FaArrowLeft, FaExclamationTriangle } from "react-icons/fa";
 import { ServerUrl } from "../App";
 import Step3Report from "../components/Step3Report";
+import { getApiErrorMessage } from "../utils/apiError";
 
 function InterviewReport() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState("");
+  const [loading, setLoading] = useState(() => Boolean(id));
+  const [errorMsg, setErrorMsg] = useState(() => (id ? "" : "Invalid report link."));
 
   useEffect(() => {
+    if (!id) return;
+
     const fetchReport = async () => {
       try {
         setLoading(true);
@@ -27,18 +30,15 @@ function InterviewReport() {
         setReport(result.data);
       } catch (error) {
         console.error(error);
-        setErrorMsg("We could not load this interview report. Please try again.");
+        setErrorMsg(
+          getApiErrorMessage(error, "We could not load this interview report. Please try again.")
+        );
       } finally {
         setLoading(false);
       }
     };
 
-    if (id) {
-      fetchReport();
-    } else {
-      setLoading(false);
-      setErrorMsg("Invalid report link.");
-    }
+    fetchReport();
   }, [id]);
 
   if (loading) {

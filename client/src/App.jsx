@@ -1,8 +1,7 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Home from './pages/Home'
 import Auth from './pages/Auth'
-import { useEffect } from 'react'
 import axios from 'axios'
 import { useDispatch } from 'react-redux'
 import { setUserData } from './redux/userSlice'
@@ -10,12 +9,54 @@ import InterviewPage from './pages/InterviewPage'
 import InterviewHistory from './pages/InterviewHistory'
 import Pricing from './pages/Pricing'
 import InterviewReport from './pages/InterviewReport'
+import ErrorBoundary from './components/ErrorBoundary'
+import { initClientSentry } from './utils/sentry'
 
-export const ServerUrl  = "https://prepnexa-ai.onrender.com"
+export const ServerUrl = import.meta.env.VITE_SERVER_URL
+axios.defaults.headers.common["X-Requested-With"] = "XMLHttpRequest"
+
+initClientSentry()
 
 function App() {
-
+  const [serverWaking, setServerWaking] = useState(false)
   const dispatch = useDispatch()
+  useEffect(() => {
+    const storedTheme = localStorage.getItem("theme");
+    if (storedTheme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else if (storedTheme === "light") {
+      document.documentElement.classList.remove("dark");
+    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      document.documentElement.classList.add("dark");
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const wakeTimer = setTimeout(() => {
+      if (active) setServerWaking(true);
+    }, 3000);
+
+    const checkHealth = async () => {
+      try {
+        if (ServerUrl) {
+          await axios.get(`${ServerUrl}/health`, { timeout: 30000 });
+        }
+      } catch {
+        // Health probe failure is handled gracefully
+      } finally {
+        clearTimeout(wakeTimer);
+        if (active) setServerWaking(false);
+      }
+    };
+
+    checkHealth();
+    return () => {
+      active = false;
+      clearTimeout(wakeTimer);
+    };
+  }, []);
+
   useEffect(()=>{
     const getUser = async () => {
       try {
@@ -30,17 +71,24 @@ function App() {
 
   },[dispatch])
   return (
-    <Routes>
-      <Route path='/' element={<Home/>}/>
-      <Route path='/auth' element={<Auth/>}/>
-      <Route path='/interview' element={<InterviewPage/>}/>
-      <Route path='/history' element={<InterviewHistory/>}/>
-      <Route path='/pricing' element={<Pricing/>}/>
-      <Route path='/report/:id' element={<InterviewReport/>}/>
-
-
-
-    </Routes>
+    <ErrorBoundary>
+      {serverWaking && (
+        <div
+          role="status"
+          className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200"
+        >
+          Waking up the server... Render free-tier cold starts can take a few seconds.
+        </div>
+      )}
+      <Routes>
+        <Route path='/' element={<Home/>}/>
+        <Route path='/auth' element={<Auth/>}/>
+        <Route path='/interview' element={<InterviewPage/>}/>
+        <Route path='/history' element={<InterviewHistory/>}/>
+        <Route path='/pricing' element={<Pricing/>}/>
+        <Route path='/report/:id' element={<InterviewReport/>}/>
+      </Routes>
+    </ErrorBoundary>
   )
 }
 

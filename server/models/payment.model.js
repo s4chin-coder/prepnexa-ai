@@ -1,7 +1,8 @@
-import mongoose from "mongoose"
+import mongoose from "mongoose";
 
-const paymentSchema = new mongoose.Schema({
-     userId: {
+const paymentSchema = new mongoose.Schema(
+  {
+    userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
@@ -9,15 +10,22 @@ const paymentSchema = new mongoose.Schema({
     planId: String,
     amount: Number,
     credits: Number,
-    razorpayOrderId: String,
+    razorpayOrderId: {
+      type: String,
+      required: true,
+      unique: true,
+      index: true,
+    },
     razorpayPaymentId: String,
     status: {
       type: String,
-      enum: ["created", "paid", "failed"],
+      enum: ["created", "paid", "failed", "expired"],
       default: "created",
     },
-},{timestamps:true})
+  },
+  { timestamps: true }
+);
 
-const Payment = mongoose.model("Payment",paymentSchema)
+const Payment = mongoose.model("Payment", paymentSchema);
 
-export default Payment
+export default Payment;
