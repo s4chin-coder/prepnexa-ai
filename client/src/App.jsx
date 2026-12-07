@@ -11,9 +11,31 @@ import Pricing from './pages/Pricing'
 import InterviewReport from './pages/InterviewReport'
 import ErrorBoundary from './components/ErrorBoundary'
 import { initClientSentry } from './utils/sentry'
+import { ServerUrl, clearAuthToken, getAuthToken } from './utils/serverUrl'
 
-export const ServerUrl = import.meta.env.VITE_SERVER_URL
+export { ServerUrl }
+axios.defaults.timeout = 60000
 axios.defaults.headers.common["X-Requested-With"] = "XMLHttpRequest"
+
+axios.interceptors.request.use((config) => {
+  const token = getAuthToken();
+  if (token && !config.headers?.Authorization) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const reqUrl = String(error?.config?.url || "");
+    if (error?.response?.status === 401 && !reqUrl.includes("/api/auth/google")) {
+      clearAuthToken();
+    }
+    return Promise.reject(error);
+  }
+);
 
 initClientSentry()
 

@@ -3,7 +3,12 @@ import User from "../models/user.model.js";
 
 const isAuth = async (req, res, next) => {
   try {
-    const token = req.cookies?.token;
+    const authHeader = req.headers?.authorization || "";
+    const bearerToken =
+      typeof authHeader === "string" && /^Bearer\s+/i.test(authHeader)
+        ? authHeader.replace(/^Bearer\s+/i, "").trim()
+        : "";
+    const token = req.cookies?.token || bearerToken;
 
     if (!token) {
       return res.status(401).json({ message: "User is not authenticated" });

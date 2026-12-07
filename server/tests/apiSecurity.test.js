@@ -483,4 +483,19 @@ describe("P8 Supertest API Security, Credits, Payments & Rate Limits", () => {
     expect(res.status).toBe(201);
     expect(res.body.currentQuestion.text).toContain("idempotent REST APIs");
   });
+
+  it("Cross-site Bearer auth: isAuth accepts Authorization: Bearer <token> without cookies", async () => {
+    mockInterviewFindOne.mockResolvedValueOnce(null);
+    const token = jwt.sign({ userId: USER_A }, process.env.JWT_SECRET, { expiresIn: "1h" });
+
+    const res = await request(app)
+      .get(`/api/interview/${INTERVIEW_ID}`)
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(404);
+    expect(mockInterviewFindOne).toHaveBeenCalledWith({
+      _id: INTERVIEW_ID,
+      userId: USER_A,
+    });
+  });
 });

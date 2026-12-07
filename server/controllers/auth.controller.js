@@ -1,4 +1,4 @@
-import { getApp, getApps, initializeApp } from "firebase-admin/app";
+import { cert, getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import genToken from "../config/token.js";
 import User from "../models/user.model.js";
@@ -13,11 +13,28 @@ const cookieOptions = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
+function normalizePrivateKey(rawKey = "") {
+  return String(rawKey || "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n");
+}
+
 function getFirebaseAuth() {
   if (getApps().length === 0) {
-    initializeApp({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-    });
+    const projectId = process.env.FIREBASE_PROJECT_ID;
+    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+    const privateKey = normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
+
+    if (projectId && clientEmail && privateKey) {
+      initializeApp({
+        credential: cert({ projectId, clientEmail, privateKey }),
+      });
+    } else {
+      initializeApp({
+        projectId,
+      });
+    }
   }
   return getAuth(getApp());
 }
@@ -94,6 +111,7 @@ export const googleAuth = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      token,
       user,
       message: "Google authentication successful",
     });

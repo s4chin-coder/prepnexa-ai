@@ -7,6 +7,7 @@ import { FaUserAstronaut, FaHistory } from "react-icons/fa";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ServerUrl } from "../App";
+import { clearAuthToken } from "../utils/serverUrl";
 import { setUserData } from "../redux/userSlice";
 import AuthModel from "./AuthModel";
 
@@ -73,6 +74,7 @@ function Navbar({
         withCredentials: true,
       });
 
+      clearAuthToken();
       dispatch(setUserData(null));
       setShowCreditPopup(false);
       setShowUserPopup(false);

@@ -33,6 +33,6 @@ export function validateEnv(env = process.env) {
 export function getAllowedOrigins(clientUrl = process.env.CLIENT_URL) {
   return String(clientUrl || "")
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
 }

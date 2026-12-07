@@ -7,6 +7,8 @@ import { signInWithPopup } from "firebase/auth";
 import { auth, provider } from "../utils/firebase";
 import axios from "axios";
 import { ServerUrl } from "../App";
+import { setAuthToken } from "../utils/serverUrl";
+import { getApiErrorMessage } from "../utils/apiError";
 import { useDispatch } from "react-redux";
 import { setUserData } from "../redux/userSlice";
 
@@ -39,11 +41,21 @@ function Auth({ isModel = false }) {
         }
       );
 
+      if (result.data?.token) {
+        setAuthToken(result.data.token);
+      }
+
       dispatch(setUserData(result.data?.user || result.data));
     } catch (error) {
       console.error(error);
       dispatch(setUserData(null));
-      setErrorMsg("Unable to continue with Google. Please try again.");
+      if (typeof error?.code === "string" && error.code.startsWith("auth/")) {
+        setErrorMsg(`${error.message || "Google sign-in failed."} (${error.code})`);
+      } else {
+        setErrorMsg(
+          getApiErrorMessage(error, "Unable to continue with Google. Please try again.")
+        );
+      }
     } finally {
       setLoading(false);
     }
